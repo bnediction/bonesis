@@ -240,7 +240,7 @@ def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
     def existential_property():
         bo = bonesis.BoNesis(dom, data)
         P = bo.Some(max_size=k, **some_opts)
-        with bo.mutant(P):
+        with bo.action(P):
             # there exists at least one minimal trap spaces matching M
             ~bo.obs("z") >= bo.fixed(bo.obs("M"))
         return bo, P
@@ -248,7 +248,7 @@ def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
     def counterexample(P):
         ## check candidate
         boc = bonesis.BoNesis(dom, data)
-        with boc.mutant(P):
+        with boc.action(P):
             x = boc.cfg()
             x != boc.obs("M")
             ~boc.obs("z") >= boc.in_attractor(x)
