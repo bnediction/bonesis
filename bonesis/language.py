@@ -484,8 +484,9 @@ class ConfigurationVarState(object):
 
 @language_api
 class BonesisPredicate(BonesisTerm):
-    def __init__(self, *args):
+    def __init__(self, *args, **kwargs):
         self.args = args
+        self.kwargs = kwargs
         if not hasattr(self, "predicate_name"):
             self.predicate_name = self.__class__.__name__
 
@@ -507,7 +508,8 @@ class BonesisPredicate(BonesisTerm):
         raise TypeError(f"Invalid arguments for {celf.__name__}")
 
     def publish(self):
-        self.mgr.register_predicate(self.predicate_name, *self.args)
+        self.mgr.register_predicate(self.predicate_name, *self.args,
+                                    **self.kwargs)
 
     def left(self):
         return self.args[0]
@@ -670,9 +672,12 @@ class reach(BonesisPredicate):
     """
 
     def __init__(self, left, right):
+        kwargs = {}
+        if isinstance(right, (fixed, in_attractor)):
+            kwargs["final"] = True
         left = self.left_arg(left)
         right = self.right_arg(right)
-        super().__init__(left, right)
+        super().__init__(left, right, **kwargs)
 
     @classmethod
     def left_arg(celf, arg):

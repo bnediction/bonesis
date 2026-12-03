@@ -190,17 +190,17 @@ def _meta_trapspace_reprogramming_cegar(existential_property, counterexample,
                     # saturate it
                     f"mcfg({fixts},N,V) :- {ns}eval({fixts},N,V).",
                     f"clamped({fixts},N,V) :- clamped({cets},N,V).",
-                    f"{ns}eval(X,N,C,-1) :- clause(N,C,L,-V), mcfg(X,L,V), not clamped(X,N,_).",
-                    f"{ns}eval(X,N,C,1) :- mcfg(X,L,V): clause(N,C,L,V); clause(N,C,_,_), mcfg(X,_,_), not clamped(X,N,_).",
-                    f"{ns}eval(X,N,1) :- {ns}eval(X,N,C,1), clause(N,C,_,_).",
-                    f"{ns}eval(X,N,-1) :- {ns}eval(X,N,C,-1): clause(N,C,_,_); clause(N,_,_,_), mcfg(X,_,_).",
-                    f"{ns}eval(X,N,V) :- clamped(X,N,V).",
-                    f"{ns}eval(X,N,V) :- constant(N,V), mcfg(X,_,_), not clamped(X,N,_).",
-                    f"{ns}eval(X,N,V) :- {ns}evalbdd(X,N,V), node(N), not clamped(X,N,_).",
-                    f"{ns}evalbdd(X,V,V) :- mcfg(X,_,_), V=(-1;1).",
-                    f"{ns}evalbdd(X,B,V) :- bdd(B,N,_,HI), mcfg(X,N,1), {ns}evalbdd(X,HI,V).",
-                    f"{ns}evalbdd(X,B,V) :- bdd(B,N,LO,_), mcfg(X,N,-1), {ns}evalbdd(X,LO,V).",
-                    f"{ns}evalbdd(X,B,V) :- mcfg(X,_,_), bdd(B,V).",
+                    f"{ns}eval(X,N,C,-1) :- clause(N,C,L,-V), mcfg(X,L,V), not clamped(X,N,_), X=({fixts};{cets}).",
+                    f"{ns}eval(X,N,C,1) :- mcfg(X,L,V): clause(N,C,L,V); clause(N,C,_,_), mcfg(X,_,_), not clamped(X,N,_), X=({fixts};{cets}).",
+                    f"{ns}eval(X,N,1) :- {ns}eval(X,N,C,1), clause(N,C,_,_), X=({fixts};{cets}).",
+                    f"{ns}eval(X,N,-1) :- {ns}eval(X,N,C,-1): clause(N,C,_,_); clause(N,_,_,_), mcfg(X,_,_), X=({fixts};{cets}).",
+                    f"{ns}eval(X,N,V) :- clamped(X,N,V), X=({fixts};{cets}).",
+                    f"{ns}eval(X,N,V) :- constant(N,V), mcfg(X,_,_), not clamped(X,N,_), X=({fixts};{cets}).",
+                    f"{ns}eval(X,N,V) :- {ns}evalbdd(X,N,V), node(N), not clamped(X,N,_), X=({fixts};{cets}).",
+                    f"{ns}evalbdd(X,V,V) :- mcfg(X,_,_), V=(-1;1), X=({fixts};{cets}).",
+                    f"{ns}evalbdd(X,B,V) :- bdd(B,N,_,HI), mcfg(X,N,1), {ns}evalbdd(X,HI,V), X=({fixts};{cets}).",
+                    f"{ns}evalbdd(X,B,V) :- bdd(B,N,LO,_), mcfg(X,N,-1), {ns}evalbdd(X,LO,V), X=({fixts};{cets}).",
+                    f"{ns}evalbdd(X,B,V) :- mcfg(X,_,_), bdd(B,V), X=({fixts};{cets}).",
                 ]
                 # TS(y) must match with M
                 inject.append(f':- obs("M",N,V), mcfg({fixts},N,-V).')
@@ -231,7 +231,8 @@ def _trapspace_reprogramming_cegar(dom, M, k, **some_opts):
         return x
 
     return _meta_trapspace_reprogramming_cegar(existential_property,
-                                               counterexample, isinstance(dom, bonesis.BooleanNetwork))
+                                               counterexample, 
+                                               isinstance(dom, bonesis.BooleanNetwork))
 
 def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
     data = {"M": M, "z": z}
@@ -250,9 +251,9 @@ def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
         with boc.mutant(P):
             x = boc.cfg()
             x != boc.obs("M")
-            ~boc.obs("z") >= x
-            boc.in_attractor(x)
+            ~boc.obs("z") >= boc.in_attractor(x)
         return x
 
     return _meta_trapspace_reprogramming_cegar(existential_property,
-                                               counterexample, isinstance(dom, bonesis.BooleanNetwork))
+                                               counterexample,
+                                               isinstance(dom, bonesis.BooleanNetwork))

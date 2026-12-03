@@ -647,7 +647,8 @@ class ASPModel_DNF(object):
         )
         return rules
 
-    def encode_reach(self, cfg1, right, mutant=None, monotone=False, max_changes=None):
+    def encode_reach(self, cfg1, right, mutant=None, monotone=False,
+                     max_changes=None, final=False):
         self.load_template_eval()
         Z = self.fresh_atom("reach")
         X = clingo_encode(cfg1.name)
@@ -673,7 +674,10 @@ class ASPModel_DNF(object):
         ] + self.apply_mutant_to_mcfg(mutant, Z)
         if not monotone:
             compl = f"cfg({Y},N,-V)" if pred == "cfg" else f"not obs({Y},N,V)"
-            rules += [f"{{ext({Z},N,V)}} :- eval({Z},N,V), {compl}"]
+            if final:
+                rules += [f"ext({Z},N,V) :- eval({Z},N,V), {compl}"]
+            else:
+                rules += [f"{{ext({Z},N,V)}} :- eval({Z},N,V), {compl}"]
         if isinstance(max_changes, int) and max_changes > 0:
             rules += [f":- {max_changes+1} #count {{ N: ext({Z},N,V),cfg({X},N,-V) }}"]
         return rules
