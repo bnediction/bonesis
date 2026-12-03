@@ -529,6 +529,19 @@ class ConfigurationView(BonesisView):
         return configurations_of_facts(atoms, keys=[x])[x]
 
 
+class MetaConfigurationView(ConfigurationView):
+    _pred_name = "mcfg"
+
+    def format_model(self, model):
+        c = {}
+        for a in model.symbols(shown=True):
+            _, n, v = py_of_symbol(a)
+            if v == -1:
+                v = 0
+            c[n] = "*" if n in c else v
+        return c
+
+
 class HypercubeView(ConfigurationView):
     _pred_name = "hypercube"
 

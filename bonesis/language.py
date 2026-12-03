@@ -550,11 +550,20 @@ class fixed(BonesisPredicate):
         super().__init__(arg)
 
 @language_api
-class trapspace(BonesisPredicate):
-    def __init__(self, arg):
-        if not isinstance(arg, (ConfigurationVar, ObservationVar)):
+class trapspace(BonesisNamedPredicate):
+    def __init__(self, arg=None, within=None, exclude=None):
+        if arg is not None and not isinstance(arg, (ConfigurationVar, ObservationVar)):
             self.type_error()
-        super().__init__(arg)
+        kwargs  = {
+            "arg": arg,
+            "within": within,
+            "exclude": exclude}
+        super().__init__(self, **kwargs)
+
+    def assignments(self, **kwargs):
+        from .views import MetaConfigurationView
+
+        return MetaConfigurationView(self, self.mgr.bo, **kwargs)
 
 
 @language_api
@@ -668,12 +677,12 @@ class allreach(_ConfigurableBinaryPredicate):
 class reach(BonesisPredicate):
     """
     left: cfg, reach()
-    right: cfg, obs, reach(), fixed(), in_attractor()
+    right: cfg, obs, reach(), fixed(), in_attractor(), trapspace()
     """
 
     def __init__(self, left, right):
         kwargs = {}
-        if isinstance(right, (fixed, in_attractor)):
+        if isinstance(right, (fixed, in_attractor, trapspace)):
             kwargs["final"] = True
         left = self.left_arg(left)
         right = self.right_arg(right)
@@ -689,7 +698,7 @@ class reach(BonesisPredicate):
 
     @classmethod
     def right_arg(celf, arg):
-        if isinstance(arg, (ConfigurationVar, ObservationVar)):
+        if isinstance(arg, (ConfigurationVar, ObservationVar, trapspace)):
             return arg
         if isinstance(arg, (fixed, in_attractor, reach)):
             return celf.right_arg(arg.left())
@@ -698,17 +707,11 @@ class reach(BonesisPredicate):
 
 @language_api
 class nonreach(reach):
-    def __init__(self, left, right):
-        if isinstance(right, fixed):
-            self.predicate_name = "final_nonreach"
-        super().__init__(left, right)
-
     @classmethod
     def left_arg(celf, arg):
         if isinstance(arg, ObservationVar):
             return arg
         return super().left_arg(arg)
-
 
 @language_api
 class final_nonreach(nonreach):

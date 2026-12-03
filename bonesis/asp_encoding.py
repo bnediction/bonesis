@@ -533,9 +533,10 @@ class ASPModel_DNF(object):
         ] + self.apply_mutant_to_mcfg(mutant, myts)
         return rules
 
-    def encode_trapspace(self, arg, mutant=None):
+    def encode_trapspace(self, t, arg=None, mutant=None,
+                            within=None, exclude=None):
         self.load_template_eval()
-        T = self.fresh_atom("ts")
+        T = clingo_encode(t.name)
         rules = [f"mcfg({T},N,V) :- eval({T},N,V)"]
         rules += self.apply_mutant_to_mcfg(mutant, T)
         if hasattr(arg, "name"):
@@ -545,14 +546,27 @@ class ASPModel_DNF(object):
                 p = "obs"
             case ConfigurationVar():
                 p = "cfg"
+            case None:
+                p = None
             case _:
                 raise TypeError(f"trapspace({repr(arg)})")
-        rules += [
-            f"mcfg({T},N,V) :- {p}({i},N,V)",
-            f"mcfg({T},N,1) :- node(N), not {p}({i},N,_)",
-            f"mcfg({T},N,-1) :- node(N), not {p}({i},N,_)",
-            f":- mcfg({T},N,V), {p}({i},N,-V), not {p}({i},N,V)",
-        ]
+        if p == None:
+            rules += [f"1 {{ mcfg({T},N,(1;-1)) }} :- node(N)"]
+        else:
+            rules += [
+                f"mcfg({T},N,V) :- {p}({i},N,V)",
+                f"mcfg({T},N,1) :- node(N), not {p}({i},N,_)",
+                f"mcfg({T},N,-1) :- node(N), not {p}({i},N,_)",
+                f":- mcfg({T},N,V), {p}({i},N,-V), not {p}({i},N,V)",
+            ]
+        if within:
+            rules += [f":- mcfg({T},{clingo_encode(a)},{-s2v(b)})" for a,b in within.items()
+                        if not isinstance(b, str)]
+        if exclude:
+            rules += [
+                    ":-"+";".join(f"mcfg({T},{clingo_encode(a)},{s2v(b)})" for a,b in exclude.items()
+                         if not isinstance(b, str))
+            ]
         return rules
 
     def encode_mintrap(self, t, arg, mutant=None):
@@ -657,6 +671,8 @@ class ASPModel_DNF(object):
             pred = "cfg"
         elif isinstance(right, ObservationVar):
             pred = "obs"
+        elif isinstance(right, trapspace):
+            pred = "mcfg"
         else:
             raise NotImplementedError
         rules = [
@@ -666,12 +682,13 @@ class ASPModel_DNF(object):
             f"ext({Z},N,V) :- eval({Z},N,V), {pred}({Y},N,V)",
             # constraints
             f":- node(N), {pred}({Y},N,V), not mcfg({Z},N,V)",
-            (
+        ] + self.apply_mutant_to_mcfg(mutant, Z)
+        if pred != "mcfg":
+            rules.append(
                 f":- node(N), {pred}({Y},N,V), ext({Z},N,-V), not ext({Z},N,V)"
                 if pred != "cfg" or not right.dynamic
                 else f":- node(N), {pred}({Y},N,V), not {pred}({Y},N,-V), ext({Z},N,-V), not ext({Z},N,V)"
-            ),
-        ] + self.apply_mutant_to_mcfg(mutant, Z)
+            )
         if not monotone:
             compl = f"cfg({Y},N,-V)" if pred == "cfg" else f"not obs({Y},N,V)"
             if final:
@@ -682,8 +699,11 @@ class ASPModel_DNF(object):
             rules += [f":- {max_changes+1} #count {{ N: ext({Z},N,V),cfg({X},N,-V) }}"]
         return rules
 
-    def encode_nonreach(self, left, right, mutant=None, bounded="auto"):
+    def encode_nonreach(self, left, right, mutant=None, bounded="auto",
+                        final=False):
         self.load_template_eval()
+        if final and bounded == "auto":
+            bounded = 1
         Z = self.fresh_atom("nonreach")
         X = clingo_encode(left.name)
         Y = clingo_encode(right.name)
@@ -731,8 +751,8 @@ class ASPModel_DNF(object):
             ]
         return rules
 
-    def encode_final_nonreach(self, cfg1, cfg2, mutant=None):
-        return self.encode_nonreach(cfg1, cfg2, mutant=mutant, bounded=1)
+    def encode_final_nonreach(self, *args, **kwargs):
+        return self.encode_nonreach(*args, bounded=1, **kwargs)
 
     def encode_all_fixpoints(self, arg, mutant=None, _condition=None):
         self.load_template_eval()
