@@ -29,6 +29,7 @@
 # knowledge of the CeCILL license and that you accept its terms.
 #
 
+import logging
 
 from colomoto import minibn
 
@@ -128,7 +129,7 @@ def _source_marker_reprogramming_complementary(f, z, M, k, **some_opts):
 from bonesis.views import SomeView
 
 def _meta_trapspace_reprogramming_cegar(existential_property, counterexample,
-                                        fixed_bn):
+                                        cap=None):
     bo, P = existential_property()
     P_id = symbol_of_py(P.name)
 
@@ -150,21 +151,18 @@ def _meta_trapspace_reprogramming_cegar(existential_property, counterexample,
                         P = self.parse_model(candidate)
                         p = candidate.symbols(shown=True)
 
-                        x = counterexample(P)
-                        view = x.assignments(limit=1)
+                        view = counterexample(P)
                         view.configure()
                         if (
                             ce := next(iter(view.control.solve(yield_=True)), None)
                         ) is not None:
                             self.ice += 1
-                            x = [
-                                a
-                                for a in ce.symbols(shown=True)
-                                if a.name == "cfg" and a.arguments[0].string == "__cfg0"
-                            ]
+                            x = list(ce.symbols(shown=True))
+                            #logging.warn(f"{P} counter-example ({view.format_model(ce)})")
                         break
 
                     if not found_P:
+                        #logging.warn(self.ice)
                         raise StopIteration
 
                 if ce is None:
@@ -176,17 +174,28 @@ def _meta_trapspace_reprogramming_cegar(existential_property, counterexample,
                 cets = f"{ns}ts"
                 fixts = f"{ns}fix"
                 inject = [f"mcfg({cets},{a.arguments[1]},{a.arguments[2]})." for a in x]
-                if not fixed_bn:
-                    conds = list(map(str, p)) + [
-                        f"#count {{ N : some_freeze({P_id},N,_) }} {len(p)}"
-                    ]
-                    inject.append(f":- {','.join(conds)}.")
+                conds = list(map(str, p)) + [
+                    f"#count {{ N : some_freeze({P_id},N,_) }} {len(p)}"
+                ]
+                inject.append(f":- {','.join(conds)}.")
                 inject += [
                     # compute trap space of counter example
                     f"mcfg({cets},N,V) :- {ns}eval({cets},N,V).",
-                    f"clamped({cets},N,V) :- mutant(_,N,V).",
-                    # choose sub-space in it
-                    f"1 {{mcfg({fixts},N,V):mcfg({cets},N,V)}} :- mcfg({cets},N,_).",
+                    f"clamped({cets},N,V) :- mutant(_,N,V)."
+                ]
+                # choose sub-space TS(y) in it
+                if cap:
+                    # reachable part
+                    inject += [
+                        f"{ns}cap(N) :- mcfg({cap},N,V), mcfg({cets},N,V).",
+                        f"{ns}cap :- {ns}cap(N) : node(N).",
+                        f"1 {{mcfg({fixts},N,V):mcfg({cets},N,V),mcfg({cap},N,V)}} :- mcfg({cets},N,_), {ns}cap.",
+                    ]
+                else:
+                    inject += [
+                        f"1 {{mcfg({fixts},N,V):mcfg({cets},N,V)}} :- mcfg({cets},N,_).",
+                    ]
+                inject += [
                     # saturate it
                     f"mcfg({fixts},N,V) :- {ns}eval({fixts},N,V).",
                     f"clamped({fixts},N,V) :- clamped({cets},N,V).",
@@ -201,9 +210,9 @@ def _meta_trapspace_reprogramming_cegar(existential_property, counterexample,
                     f"{ns}evalbdd(X,B,V) :- bdd(B,N,_,HI), mcfg(X,N,1), {ns}evalbdd(X,HI,V), X=({fixts};{cets}).",
                     f"{ns}evalbdd(X,B,V) :- bdd(B,N,LO,_), mcfg(X,N,-1), {ns}evalbdd(X,LO,V), X=({fixts};{cets}).",
                     f"{ns}evalbdd(X,B,V) :- mcfg(X,_,_), bdd(B,V), X=({fixts};{cets}).",
+                    # TS(y) must match with M
+                    f':- obs("M",N,V), mcfg({fixts},N,-V).'
                 ]
-                # TS(y) must match with M
-                inject.append(f':- obs("M",N,V), mcfg({fixts},N,-V).')
                 inject = "\n".join(inject)
                 self.control.add(f"cegar{ns}", [], inject)
                 self.control.ground([(f"cegar{ns}", [])])
@@ -221,18 +230,23 @@ def _trapspace_reprogramming_cegar(dom, M, k, **some_opts):
             bo.fixed(bo.obs("M"))
         return bo, P
 
-    def counterexample(P):
-        ## check candidate
-        boc = bonesis.BoNesis(dom, data)
-        with boc.mutant(P):
-            x = boc.cfg()
-            x != boc.obs("M")
-            boc.in_attractor(x)
-        return x
+    if isinstance(dom, minibn.BooleanNetwork):
+        def counterexample(P):
+            boc = bonesis.BoNesis(dom, data)
+            with boc.mutant(P):
+                t = boc.trapspace(exclude=M)
+            return t.assignments(solutions="subset-minimal")
+    else:
+        def counterexample(P):
+            boc = bonesis.BoNesis(dom, data)
+            with boc.mutant(P):
+                x = boc.cfg()
+                x != boc.obs("M")
+                boc.in_attractor(x)
+            return x.assignments()
 
     return _meta_trapspace_reprogramming_cegar(existential_property,
-                                               counterexample, 
-                                               isinstance(dom, bonesis.BooleanNetwork))
+                                               counterexample)
 
 def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
     data = {"M": M, "z": z}
@@ -245,15 +259,21 @@ def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
             ~bo.obs("z") >= bo.fixed(bo.obs("M"))
         return bo, P
 
-    def counterexample(P):
-        ## check candidate
-        boc = bonesis.BoNesis(dom, data)
-        with boc.action(P):
-            x = boc.cfg()
-            x != boc.obs("M")
-            ~boc.obs("z") >= boc.in_attractor(x)
-        return x
+    if isinstance(dom, minibn.BooleanNetwork):
+        def counterexample(P):
+            boc = bonesis.BoNesis(dom, data)
+            with boc.action(P):
+                t = boc.trapspace(exclude=M)
+                ~boc.obs("z") >= t
+            return t.assignments(solutions="subset-minimal")
+    else:
+        def counterexample(P):
+            boc = bonesis.BoNesis(dom, data)
+            with boc.mutant(P):
+                x = boc.cfg()
+                x != boc.obs("M")
+                ~bo.obs("z") >= boc.in_attractor(x)
+            return x.assignments()
 
     return _meta_trapspace_reprogramming_cegar(existential_property,
-                                               counterexample,
-                                               isinstance(dom, bonesis.BooleanNetwork))
+                                               counterexample, cap="__boreach0")
