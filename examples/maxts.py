@@ -34,7 +34,8 @@ for i, t in enumerate(ts.assignments(solutions="subset-minimal")):
 
 print("\n\n******* exclude a=0,c=0 *****")
 bo = bonesis.BoNesis(dom)
-ts = bo.trapspace(exclude={"a": 0, "c": 0})
+ts = bo.trapspace()
+ts ^ bo.obs({"a": 0, "c": 0})
 
 for i, t in enumerate(ts.assignments()):
     print(i,t)

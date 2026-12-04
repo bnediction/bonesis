@@ -235,6 +235,10 @@ def equal_operator(left, right):
 def within_operator(left, right):
     return left.iface.within(left, right)
 
+@declare_operator("__xor__")  # ^
+def exclude_operator(left, right):
+    return left.iface.exclude(left, right)
+
 
 
 class BonesisTerm(object):
@@ -556,14 +560,12 @@ class fixed(BonesisPredicate):
 
 @language_api
 @within_operator
+@exclude_operator
 class trapspace(BonesisNamedPredicate):
-    def __init__(self, arg=None, exclude=None):
+    def __init__(self, arg=None):
         if arg is not None and not isinstance(arg, (ConfigurationVar, ObservationVar)):
             self.type_error()
-        kwargs  = {
-            "arg": arg,
-            "exclude": exclude}
-        super().__init__(self, **kwargs)
+        super().__init__(self, arg=arg)
 
     def assignments(self, **kwargs):
         from .views import MetaConfigurationView
@@ -733,6 +735,15 @@ class within(BonesisPredicate):
         if not isinstance(left, (mintrap, trapspace)):
             self.type_error()
         if not isinstance(right, (ObservationVar, mintrap, trapspace)):
+            self.type_error()
+        super().__init__(left, right)
+
+@language_api
+class exclude(BonesisPredicate):
+    def __init__(self, left, right):
+        if not isinstance(left, (trapspace,)):
+            self.type_error()
+        if not isinstance(right, (ObservationVar,)):
             self.type_error()
         super().__init__(left, right)
 
