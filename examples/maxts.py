@@ -18,8 +18,7 @@ for i, t in enumerate(ts.assignments(solutions="subset-minimal")):
     print(i,t)
 
 print("\n\n******* within a=1 *****")
-bo = bonesis.BoNesis(dom)
-ts = bo.trapspace(within={"a": 1})
+ts <= bo.obs({"a": 1})
 
 for i, t in enumerate(ts.assignments()):
     print(i,t)

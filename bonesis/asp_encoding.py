@@ -533,8 +533,7 @@ class ASPModel_DNF(object):
         ] + self.apply_mutant_to_mcfg(mutant, myts)
         return rules
 
-    def encode_trapspace(self, t, arg=None, mutant=None,
-                            within=None, exclude=None):
+    def encode_trapspace(self, t, arg=None, mutant=None, exclude=None):
         self.load_template_eval()
         T = clingo_encode(t.name)
         rules = [f"mcfg({T},N,V) :- eval({T},N,V)"]
@@ -559,14 +558,23 @@ class ASPModel_DNF(object):
                 f"mcfg({T},N,-1) :- node(N), not {p}({i},N,_)",
                 f":- mcfg({T},N,V), {p}({i},N,-V), not {p}({i},N,V)",
             ]
-        if within:
-            rules += [f":- mcfg({T},{clingo_encode(a)},{-s2v(b)})" for a,b in within.items()
-                        if not isinstance(b, str)]
         if exclude:
             rules += [
-                    ":-"+";".join(f"mcfg({T},{clingo_encode(a)},{s2v(b)})" for a,b in exclude.items()
+                ":-"+";".join(f"mcfg({T},{clingo_encode(a)},{s2v(b)})" for a,b in exclude.items()
                          if not isinstance(b, str))
             ]
+        return rules
+
+    def encode_within(self, left, right, mutant=None):
+        lpred = "mcfg"
+        X = clingo_encode(left.name)
+        rpred = "mcfg"
+        Y = clingo_encode(right.name)
+        if isinstance(right, (ObservationVar,)):
+            rpred = "obs"
+            rules = [f":- {lpred}({X},N,V), {rpred}({Y},N,-V)"]
+        else:
+            rules = [f":- {lpred}({X},N,V), {rpred}({Y},N,-V), not {rpred}({Y},N,V)"]
         return rules
 
     def encode_mintrap(self, t, arg, mutant=None):

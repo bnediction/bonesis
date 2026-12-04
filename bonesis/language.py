@@ -231,6 +231,11 @@ def different_operator(left, right):
 def equal_operator(left, right):
     return left.iface.equal(left, right)
 
+@declare_operator("__le__")  # <=
+def within_operator(left, right):
+    return left.iface.within(left, right)
+
+
 
 class BonesisTerm(object):
     def __init__(self):
@@ -550,13 +555,13 @@ class fixed(BonesisPredicate):
         super().__init__(arg)
 
 @language_api
+@within_operator
 class trapspace(BonesisNamedPredicate):
-    def __init__(self, arg=None, within=None, exclude=None):
+    def __init__(self, arg=None, exclude=None):
         if arg is not None and not isinstance(arg, (ConfigurationVar, ObservationVar)):
             self.type_error()
         kwargs  = {
             "arg": arg,
-            "within": within,
             "exclude": exclude}
         super().__init__(self, **kwargs)
 
@@ -568,6 +573,7 @@ class trapspace(BonesisNamedPredicate):
 
 @language_api
 @different_operator
+@within_operator
 class mintrap(BonesisNamedPredicate):
     """
     Minimal trap space enclosing given object
@@ -720,6 +726,15 @@ class final_nonreach(nonreach):
             self.type_error()
         super().__init__(left, right)
 
+
+@language_api
+class within(BonesisPredicate):
+    def __init__(self, left, right):
+        if not isinstance(left, (mintrap, trapspace)):
+            self.type_error()
+        if not isinstance(right, (ObservationVar, mintrap, trapspace)):
+            self.type_error()
+        super().__init__(left, right)
 
 @language_api
 class different(BonesisPredicate):
