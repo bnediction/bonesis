@@ -234,7 +234,8 @@ def _trapspace_reprogramming_cegar(dom, M, k, **some_opts):
         def counterexample(P):
             boc = bonesis.BoNesis(dom, data)
             with boc.mutant(P):
-                t = boc.trapspace(exclude=M)
+                t = boc.trapspace()
+                t ^ boc.obs("M")
             return t.assignments(solutions="subset-minimal")
     else:
         def counterexample(P):
@@ -263,7 +264,8 @@ def _source_marker_reprogramming_cegar(dom, z, M, k, **some_opts):
         def counterexample(P):
             boc = bonesis.BoNesis(dom, data)
             with boc.action(P):
-                t = boc.trapspace(exclude=M)
+                t = boc.trapspace()
+                t ^ boc.obs("M")
                 ~boc.obs("z") >= t
             return t.assignments(solutions="subset-minimal")
     else:
