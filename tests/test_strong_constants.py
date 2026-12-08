@@ -48,7 +48,7 @@ class TestStrongConstants(unittest.TestCase):
         bo = self.make_problem()
         bo.fixed(~bo.obs("zero"))
         bo.all_fixpoints({bo.obs("zero")})
-        initial = bo.dyncfg("initial")
+        initial = bo.dyncfg(bo.obs("one"), name="initial")
         initial["a"] = 1
         self.assertEqual(self.retained_nodes(bo), {"a"})
 

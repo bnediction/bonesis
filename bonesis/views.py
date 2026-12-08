@@ -255,7 +255,8 @@ class BonesisView(object):
                 if self.progress:
                     self._progressbar.close()
         elif self.mode == "optN":
-            while not self.cur_model.optimality_proven:
+            # Clingo leaves optimality_proven false when the grounded objective is empty.
+            while not self.cur_model.optimality_proven and self.cur_model.cost:
                 self._intermediate_model_found(self.cur_model)
                 self.cur_model = next(self._iterator)
                 self._progress_tick()
