@@ -328,7 +328,7 @@ class ASPModel_DNF(object):
     @unique_usage
     def load_template_strong_constant(self):
         rules = [
-            "weak_constant(N) :- node(N), constant(N,V), cfg(X,N,-V)",
+            "weak_constant(N) :- node(N), constant(N,V), cfg(X,N,-V), not saturate(X)",
             "weak_constant(N) :- node(N), constant(N,V), mutant(_,N,-V)",
             "strong_constant(N) :- node(N), constant(N), not weak_constant(N)",
         ]
